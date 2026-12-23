@@ -1,0 +1,37 @@
+name: Publish Local Engine Release
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'prebuilt/**'
+      - '.github/workflows/publish-release.yml'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decompress & verify engine binary
+        run: |
+          mkdir -p dist
+          gunzip -c prebuilt/liblocal_video_engine-arm64-v8a.so.gz > dist/liblocal_video_engine-arm64-v8a.so
+          cp prebuilt/liblocal_video_engine-arm64-v8a.so.sha256 dist/
+          (cd dist && sha256sum -c liblocal_video_engine-arm64-v8a.so.sha256)
+          ls -lh dist/
+      - name: Upload to local-engine-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view local-engine-latest >/dev/null 2>&1; then
+            gh release upload local-engine-latest dist/liblocal_video_engine-arm64-v8a.so dist/liblocal_video_engine-arm64-v8a.so.sha256 --clobber
+          else
+            gh release create local-engine-latest \
+              dist/liblocal_video_engine-arm64-v8a.so \
+              dist/liblocal_video_engine-arm64-v8a.so.sha256 \
+              --title "On-Device Local Video Engine (arm64-v8a)" \
+              --notes "Self-contained arm64-v8a Vulkan/CPU native video engine (stable-diffusion.cpp addada676 + ggml, c++_static) for ORMAH."
+          fi
